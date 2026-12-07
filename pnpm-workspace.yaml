@@ -1,3 +1,8 @@
 packages:
   - tokens
   - ui
+
+# Dependencies must be at least seven days old before we adopt them: a version published
+# minutes ago has not yet been reviewed by the ecosystem, so a compromised release is caught
+# before it reaches us. The unit is minutes (7 * 24 * 60 = 10080).
+minimumReleaseAge: 10080
