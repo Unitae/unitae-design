@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { act, StrictMode, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
+import { ColumnChart, LineChart } from '../src/charts-index.ts'
 import {
   AuthFrame,
   Avatar,
@@ -11,7 +12,6 @@ import {
   Breadcrumb,
   Callout,
   ChartCard,
-  ColumnChart,
   DateChip,
   DateField,
   EmptyState,
@@ -20,7 +20,6 @@ import {
   FilterButton,
   FilterChipBar,
   FormSection,
-  LineChart,
   MapAttribution,
   MapCard,
   MapCluster,

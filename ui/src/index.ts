@@ -19,15 +19,6 @@ export {
   type ChartTableData,
   type LegendItem,
 } from './chart-card.tsx'
-export {
-  ColumnChart,
-  type ColumnChartProps,
-  type ColumnDatum,
-  type ColumnGap,
-  LineChart,
-  type LineChartProps,
-  type LineSeries,
-} from './charts.tsx'
 export { DateChip, type DateChipProps } from './date-chip.tsx'
 export { DateField, type DateFieldLabels, type DateFieldProps } from './date-field.tsx'
 export { EmptyState, type EmptyStateProps } from './empty-state.tsx'
