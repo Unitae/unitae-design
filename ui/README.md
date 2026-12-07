@@ -12,7 +12,16 @@ router (links are passed in), so it works in React Router 7 and 8 apps alike.
 pnpm add @unitae/ui @unitae/tokens recharts
 ```
 
-`recharts` is an optional peer, needed only for `LineChart` and `ColumnChart`.
+`recharts` is an optional peer, needed only by the charts entry. The main entry never loads it, so an app that does not
+chart can leave it out.
+
+The two recharts charts live in their own entry, `@unitae/ui/charts`. Import them from there:
+
+```ts
+import { ColumnChart, LineChart } from '@unitae/ui/charts'
+```
+
+_Migrating from 0.13: move `ColumnChart`, `LineChart` and their types from `@unitae/ui` to `@unitae/ui/charts`._
 
 Tell Tailwind v4 to read the classes the components use, next to the tokens import:
 
@@ -29,8 +38,8 @@ Tell Tailwind v4 to read the classes the components use, next to the tokens impo
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `StatTile`, `MetricStrip`             | Headline numbers in one bordered strip, separated by hairlines                                                                                                                                                                                                                                                                   |
 | `ChartCard`                           | A chart with title, legend and a Chart / Table switch (`table` + `viewLabels`)                                                                                                                                                                                                                                                   |
-| `LineChart`                           | Trends over time; `area` for the series the chart is about, `context` for a grey comparison                                                                                                                                                                                                                                      |
-| `ColumnChart`                         | Magnitudes per period; one highlighted period over muted context, `stack`, `goal`, gaps                                                                                                                                                                                                                                          |
+| `LineChart`                           | From `@unitae/ui/charts`. Trends over time; `area` for the series the chart is about, `context` for a grey comparison                                                                                                                                                                                                            |
+| `ColumnChart`                         | From `@unitae/ui/charts`. Magnitudes per period; one highlighted period over muted context, `stack`, `goal`, gaps                                                                                                                                                                                                                |
 | `BarList`                             | Ranked horizontal bars, one hue; `other` for the folded tail                                                                                                                                                                                                                                                                     |
 | `SegmentedBar`                        | One whole split in ≤ 6 parts; values print inside where they fit                                                                                                                                                                                                                                                                 |
 | `Sparkline`                           | Tiny decorative columns beside a number; `goal` line, gaps for future / missing periods                                                                                                                                                                                                                                          |
