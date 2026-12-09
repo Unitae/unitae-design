@@ -49,6 +49,7 @@ import {
   StatTile,
   Status,
   seriesColor,
+  TimeField,
   TopbarRow,
 } from '../src/index.ts'
 
@@ -1269,5 +1270,242 @@ describe('AuthFrame', () => {
     expect(screen.getByText('Plateforme')).toBeTruthy()
     expect(screen.getByRole('form', { name: 'Connexion' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Confidentialité' })).toBeTruthy()
+  })
+})
+
+const TIME_LABELS = { openList: 'Choose a time' }
+
+function ControlledTimeField({
+  initial = '09:30',
+  locale = 'fr-FR',
+  step,
+  min,
+  max,
+}: {
+  initial?: string | null
+  locale?: string
+  step?: number
+  min?: string
+  max?: string
+}) {
+  const [value, setValue] = useState<string | null>(initial)
+  return (
+    <>
+      <label htmlFor="start">Start</label>
+      <TimeField
+        id="start"
+        name="start"
+        locale={locale}
+        labels={TIME_LABELS}
+        value={value}
+        onChange={setValue}
+        step={step}
+        min={min}
+        max={max}
+      />
+      <output data-testid="value">{value ?? ''}</output>
+    </>
+  )
+}
+
+/** Types `text` into the field and leaves it, as the reader does. */
+function typeTime(field: HTMLElement, text: string) {
+  fireEvent.focus(field)
+  fireEvent.change(field, { target: { value: text } })
+  fireEvent.blur(field)
+}
+
+describe('TimeField', () => {
+  it('shows the time in the locale’s 24 h form and posts HH:MM under its name', () => {
+    const { container } = render(<ControlledTimeField />)
+    expect((screen.getByLabelText('Start') as HTMLInputElement).value).toBe('09:30')
+    expect((container.querySelector('input[type="hidden"][name="start"]') as HTMLInputElement).value).toBe('09:30')
+  })
+
+  it('writes the time the 12 h way in an English locale', () => {
+    render(<ControlledTimeField locale="en-US" initial="21:05" />)
+    expect((screen.getByLabelText('Start') as HTMLInputElement).value).toMatch(/^9:05\s?PM$/)
+  })
+
+  it('shows HH:MM while the field has focus, so what was typed reads back the same', () => {
+    render(<ControlledTimeField locale="en-US" initial="21:05" />)
+    const field = screen.getByLabelText('Start') as HTMLInputElement
+    fireEvent.focus(field)
+    expect(field.value).toBe('21:05')
+    fireEvent.blur(field)
+    expect(screen.getByTestId('value').textContent).toBe('21:05')
+  })
+
+  it('does not call onChange when the field is focused and left without an edit', () => {
+    const calls: unknown[] = []
+    render(
+      <TimeField locale="fr-FR" labels={TIME_LABELS} defaultValue="09:30" name="t" onChange={(v) => calls.push(v)} />,
+    )
+    const field = screen.getByRole('textbox') as HTMLInputElement
+    fireEvent.focus(field)
+    fireEvent.blur(field)
+    expect(calls).toEqual([])
+    expect(field.value).toBe('09:30')
+  })
+
+  it.each([
+    ['930', '09:30'],
+    ['0930', '09:30'],
+    ['1730', '17:30'],
+    ['9:30', '09:30'],
+    ['9.30', '09:30'],
+    ['9h30', '09:30'],
+    ['9 h 30', '09:30'],
+    ['9h', '09:00'],
+    ['9', '09:00'],
+    ['17', '17:00'],
+    ['0:00', '00:00'],
+    ['23:59', '23:59'],
+    ['9pm', '21:00'],
+    ['9:30 am', '09:30'],
+    ['12 am', '00:00'],
+    ['12pm', '12:00'],
+    ['  9:30  ', '09:30'],
+  ])('reads %s as %s', (typed, expected) => {
+    render(<ControlledTimeField initial="10:00" />)
+    typeTime(screen.getByLabelText('Start'), typed)
+    expect(screen.getByTestId('value').textContent).toBe(expected)
+  })
+
+  it.each(['24:00', '9:60', '13pm', '0am', '2400', '12345', 'abc'])('refuses %s and keeps the time', (typed) => {
+    render(<ControlledTimeField initial="10:00" />)
+    const field = screen.getByLabelText('Start') as HTMLInputElement
+    typeTime(field, typed)
+    expect(screen.getByTestId('value').textContent).toBe('10:00')
+    expect(field.value).toBe('10:00')
+  })
+
+  it('clears the time when the text is emptied', () => {
+    const { container } = render(<ControlledTimeField />)
+    typeTime(screen.getByLabelText('Start'), '')
+    expect(screen.getByTestId('value').textContent).toBe('')
+    expect((container.querySelector('input[type="hidden"][name="start"]') as HTMLInputElement).value).toBe('')
+  })
+
+  it('refuses a typed time outside min and max', () => {
+    render(<ControlledTimeField initial="10:00" min="08:00" max="18:00" />)
+    typeTime(screen.getByLabelText('Start'), '19:00')
+    expect(screen.getByTestId('value').textContent).toBe('10:00')
+  })
+
+  it('takes a typed time with Enter', () => {
+    render(<ControlledTimeField initial="10:00" />)
+    const field = screen.getByLabelText('Start') as HTMLInputElement
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: '1430' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(screen.getByTestId('value').textContent).toBe('14:30')
+  })
+
+  it('lists the times at a 15 minute step by default, and disables those out of range', () => {
+    render(<ControlledTimeField initial="10:00" min="08:00" max="12:00" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    const list = screen.getByRole('listbox', { name: 'Choose a time' })
+    const options = within(list).getAllByRole('option')
+    expect(options).toHaveLength(96)
+    expect(options[0].textContent).toBe('00:00')
+    expect(options[0].getAttribute('aria-disabled')).toBe('true')
+    const eight = within(list).getByRole('option', { name: '08:00' })
+    expect(eight.getAttribute('aria-disabled')).toBe('false')
+    expect(within(list).getByRole('option', { name: '12:15' }).getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('takes the step as a prop', () => {
+    render(<ControlledTimeField initial="10:00" step={30} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(48)
+  })
+
+  it('falls back to 15 minutes for a step that is not a whole number of minutes', () => {
+    render(<ControlledTimeField initial="10:00" step={0} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(96)
+  })
+
+  it('opens with the current time selected, even when it is off the step', () => {
+    render(<ControlledTimeField initial="09:37" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    const list = screen.getByRole('listbox')
+    expect(within(list).getByRole('option', { name: '09:37' }).getAttribute('aria-selected')).toBe('true')
+    expect(list.getAttribute('aria-activedescendant')).toBe(within(list).getByRole('option', { name: '09:37' }).id)
+  })
+
+  it('picks a listed time on click, and the value follows', () => {
+    render(<ControlledTimeField initial="09:30" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: '14:45' }))
+    expect(screen.getByTestId('value').textContent).toBe('14:45')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('walks the list by keyboard, picks with Enter, and skips disabled times', () => {
+    render(<ControlledTimeField initial="09:30" min="09:00" max="10:00" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    const list = screen.getByRole('listbox')
+    expect(document.activeElement).toBe(list)
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    fireEvent.keyDown(list, { key: 'PageDown' })
+    // Page Down wants 10:45, which is out of range: it stops at the last time that can be chosen.
+    expect(list.getAttribute('aria-activedescendant')).toBe(within(list).getByRole('option', { name: '10:00' }).id)
+    fireEvent.keyDown(list, { key: 'End' })
+    expect(list.getAttribute('aria-activedescendant')).toBe(within(list).getByRole('option', { name: '10:00' }).id)
+    fireEvent.keyDown(list, { key: 'Home' })
+    expect(list.getAttribute('aria-activedescendant')).toBe(within(list).getByRole('option', { name: '09:00' }).id)
+    fireEvent.keyDown(list, { key: 'ArrowUp' })
+    expect(list.getAttribute('aria-activedescendant')).toBe(within(list).getByRole('option', { name: '09:00' }).id)
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    fireEvent.keyDown(list, { key: 'Enter' })
+    expect(screen.getByTestId('value').textContent).toBe('09:15')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('closes on Escape without changing the time, and gives the focus back to the field', () => {
+    render(<ControlledTimeField initial="09:30" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByTestId('value').textContent).toBe('09:30')
+    expect(document.activeElement).toBe(screen.getByLabelText('Start'))
+  })
+
+  it('posts an empty value through the hidden input when there is no time', () => {
+    const { container } = render(<ControlledTimeField initial={null} />)
+    expect((container.querySelector('input[type="hidden"][name="start"]') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Start') as HTMLInputElement).value).toBe('')
+  })
+
+  it('submits HH:MM inside a plain form', () => {
+    const submitted: string[] = []
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          submitted.push(new FormData(event.currentTarget).get('start') as string)
+        }}
+      >
+        <TimeField name="start" locale="en-US" labels={TIME_LABELS} defaultValue="21:05" />
+        <button type="submit">Save</button>
+      </form>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(submitted).toEqual(['21:05'])
+  })
+
+  it('takes an aria-invalid flag and a describedby from a form', () => {
+    render(
+      <>
+        <TimeField locale="fr-FR" labels={TIME_LABELS} aria-invalid aria-describedby="start-error" />
+        <p id="start-error">Enter a time</p>
+      </>,
+    )
+    const field = screen.getByRole('textbox') as HTMLInputElement
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(field.getAttribute('aria-describedby')).toBe('start-error')
   })
 })

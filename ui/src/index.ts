@@ -93,6 +93,7 @@ export {
   type StatTone,
 } from './stat-tile.tsx'
 export { Kbd, Status, StatusIcon, type StatusProps, type StatusTone, Tag, type TagProps } from './status.tsx'
+export { TimeField, type TimeFieldLabels, type TimeFieldProps } from './time-field.tsx'
 export {
   Breadcrumb,
   type BreadcrumbItem,
